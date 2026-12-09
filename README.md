@@ -59,4 +59,4 @@ Thank you to [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache License 2.0
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 Part of the [KUDU family](https://azeembukhariprivate.github.io/kudu/) of free, open-source apps by Azeem Bukhari.
-Made by Azeem, with Claude and ♥. MIT licence.
+Made by Azeem, with Claude and ♥. MIT licence. The names and logos aren't part of the licence: a changed copy needs a name and logo of its own. See [TRADEMARKS.md](TRADEMARKS.md).
