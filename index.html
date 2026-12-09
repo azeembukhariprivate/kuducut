@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>KUDUCUT</title>
+<meta name="description" content="KUDUCUT removes the background from your photos and makes small photos bigger and sharper, right in your browser. Free, and your photos never leave your device.">
+<meta name="theme-color" content="#6741d9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<style>
+  :root { --bg:#f6f7f9; --card:#ffffff; --row:#f0f2f5; --head:#eceff3; --line:#dfe3ea; --text:#1c2330; --subtle:#5b6676; --accent:#6741d9; --on-accent:#ffffff; --desk:#e6e9ee; --check:#d9dde3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181d; --card:#1e2229; --row:#242931; --head:#262b33; --line:#333a45; --text:#eef1f5; --subtle:#a3adba; --accent:#9775fa; --on-accent:#12082b; --desk:#101318; --check:#2a2f38; }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header img { width:30px; height:30px; border-radius:7px; }
+  header h1 { font-size:17px; margin:0 6px 0 0; letter-spacing:.4px; }
+  .grow { flex:1; }
+  button, select, .filebutton { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:7px; padding:6px 11px; cursor:pointer; min-height:32px; }
+  button:hover:not(:disabled), .filebutton:hover { background:var(--row); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.main, .filebutton.main-file { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  button.main:hover:not(:disabled), .filebutton.main-file:hover { filter:brightness(1.08); background:var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible, .filebutton:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+  button[aria-pressed="true"] { background:var(--head); border-color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); font-weight:600; }
+  input[type=range] { accent-color:var(--accent); }
+  input[type=color] { width:36px; height:30px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--card); cursor:pointer; vertical-align:middle; }
+  input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
+  .filebutton input { position:absolute; opacity:0; width:1px; height:1px; }
+  .filebutton { display:inline-flex; align-items:center; position:relative; }
+  main { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+  #home { overflow:auto; padding:28px 20px 40px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  .lead { font-size:17px; color:var(--subtle); margin:0 0 18px; max-width:660px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .starts { display:flex; flex-wrap:wrap; gap:10px; }
+  .starts .filebutton { padding:10px 16px; font-size:15px; }
+  .hint { color:var(--subtle); font-size:13px; margin:12px 0 0; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .can { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px 18px; margin:0; padding:0; list-style:none; }
+  .can li b { display:block; }
+  .can li span { color:var(--subtle); font-size:13px; }
+  .drop #home .card.first, .drop #stage { outline:2px dashed var(--accent); outline-offset:-6px; }
+
+  #editor { display:flex; flex:1; min-height:0; }
+  #list { width:170px; flex:none; overflow:auto; background:var(--card); border-right:1px solid var(--line); padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .item { display:flex; flex-direction:column; gap:4px; padding:6px; border:2px solid transparent; border-radius:8px; cursor:pointer; background:none; text-align:left; min-height:0; }
+  .item.current { border-color:var(--accent); background:var(--row); }
+  .item img { width:100%; height:90px; object-fit:contain; background:var(--desk); border-radius:4px; }
+  .item span { font-size:12px; color:var(--subtle); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #list .filebutton { justify-content:center; font-size:13px; }
+  #middle { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #stage { flex:1; min-height:0; overflow:auto; background:var(--desk); display:grid; place-items:center; padding:16px; position:relative; }
+  #frame { position:relative; line-height:0; background-color:#fff; background-image:linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%), linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%); background-size:20px 20px; background-position:0 0, 10px 10px; box-shadow:0 1px 6px rgba(0,0,0,.2); touch-action:none; }
+  @media (prefers-color-scheme: dark) { #frame { background-color:#1e2229; } }
+  #frame canvas { display:block; }
+  #before { position:absolute; inset:0; pointer-events:none; }
+  #split { position:absolute; top:0; bottom:0; width:2px; background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.35); pointer-events:none; }
+  #split span { position:absolute; top:8px; transform:translateX(-50%); background:rgba(20,24,30,.7); color:#fff; font-size:11px; padding:1px 6px; border-radius:6px; white-space:nowrap; line-height:1.6; }
+  #brushRing { position:absolute; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.5); border-radius:50%; pointer-events:none; transform:translate(-50%, -50%); }
+  .tool-brush #frame { cursor:none; }
+  .compare { display:flex; align-items:center; gap:8px; padding:6px 12px; background:var(--card); border-top:1px solid var(--line); font-size:12.5px; color:var(--subtle); }
+  .compare input { flex:1; max-width:420px; }
+  #busy { position:absolute; inset:0; display:grid; place-items:center; background:rgba(0,0,0,.25); }
+  #busy div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; text-align:center; min-width:280px; box-shadow:0 4px 20px rgba(0,0,0,.25); }
+  #busy progress { width:100%; height:10px; accent-color:var(--accent); margin:10px 0; }
+  #panel { width:290px; flex:none; overflow:auto; background:var(--card); border-left:1px solid var(--line); padding:14px; display:flex; flex-direction:column; gap:14px; }
+  #panel section { border-bottom:1px solid var(--line); padding-bottom:14px; }
+  #panel h3 { font-size:14px; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+  #panel label { display:flex; align-items:center; gap:8px; margin:6px 0; }
+  #panel .sub { padding-left:4px; }
+  #panel .sub[aria-disabled="true"] { opacity:.45; pointer-events:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips button { padding:4px 10px; font-size:13px; min-height:28px; }
+  .note { color:var(--subtle); font-size:12.5px; margin:6px 0 0; }
+  #size { font-variant-numeric:tabular-nums; }
+  .saves { display:flex; flex-direction:column; gap:8px; }
+
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); padding:20px; max-width:640px; width:calc(100% - 32px); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { font-size:18px; }
+  dialog ul { padding-left:20px; }
+  dialog .buttons { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .heart { color:var(--accent); }
+  a { color:var(--accent); }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:8px 14px; border-radius:8px; font-size:13.5px; max-width:90vw; opacity:0; transition:opacity .2s; pointer-events:none; z-index:10; }
+  #toast.show { opacity:1; }
+  @media (max-width:860px) {
+    #editor { flex-direction:column; overflow:auto; }
+    #list { width:auto; flex-direction:row; border-right:0; border-bottom:1px solid var(--line); overflow-x:auto; flex:none; }
+    .item { width:110px; flex:none; }
+    .item img { height:64px; }
+    #middle { flex:none; height:62vh; }
+    #panel { width:auto; border-left:0; border-top:1px solid var(--line); overflow:visible; }
+  }
+  @media (max-width:480px) {
+    header { padding:8px 10px; gap:6px; }
+    header h1 { font-size:15px; }
+    header button { padding:6px 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/icons/icon-192.png" alt="">
+  <h1>KUDUCUT</h1>
+  <span class="grow"></span>
+  <button id="close" hidden>Start again</button>
+  <button id="help">Help</button>
+  <button id="about">About</button>
+</header>
+
+<main>
+  <section id="home">
+    <div class="wrap">
+      <p class="lead">KUDUCUT takes the background out of your photos and makes small photos bigger and sharper. It all happens right here in your browser: your photos are never sent anywhere.</p>
+      <div class="card first">
+        <div class="starts">
+          <label class="filebutton main-file"><input type="file" id="pick" accept="image/*" multiple>Open photos…</label>
+        </div>
+        <p class="hint">Or drop photos anywhere on this page. JPEG, PNG, WebP and the other kinds your browser can show.</p>
+      </div>
+      <div class="card">
+        <h2>What you can do</h2>
+        <ul class="can">
+          <li><b>Remove the background</b><span>The person or thing in front stays; the rest goes.</span></li>
+          <li><b>Put it on something else</b><span>See-through, white, any colour, a blurred copy of the photo, or another picture.</span></li>
+          <li><b>Touch up</b><span>Brush back what was taken by mistake, or brush away what was left.</span></li>
+          <li><b>Make it bigger</b><span>Two or four times as big, with sharper detail than plain stretching.</span></li>
+          <li><b>Many photos at once</b><span>Use the same settings for all, and save them all.</span></li>
+        </ul>
+        <p class="hint">The first time, KUDUCUT fetches its two helpers from this site (about 50 MB together). After that they're kept by your browser, and KUDUCUT works without the internet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="editor" hidden>
+    <aside id="list" aria-label="Your photos">
+      <div id="items"></div>
+      <label class="filebutton"><input type="file" id="pickMore" accept="image/*" multiple>Add photos…</label>
+    </aside>
+    <div id="middle">
+      <div id="stage">
+        <div id="frame">
+          <canvas id="after" aria-label="The photo as it will be saved"></canvas>
+          <canvas id="before" aria-hidden="true"></canvas>
+          <div id="split" hidden><span>Before | After</span></div>
+          <div id="brushRing" hidden></div>
+        </div>
+        <div id="busy" hidden><div><b id="busyText">Working…</b><progress id="busyBar" max="1" value="0"></progress><button id="cancel">Stop</button></div></div>
+      </div>
+      <div class="compare">
+        <span>Before</span><input type="range" id="compare" min="0" max="100" value="0" aria-label="Show the photo before on the left, up to here"><span>After</span>
+        <span class="grow"></span><span id="size"></span>
+      </div>
+    </div>
+    <aside id="panel" aria-label="Settings for this photo">
+      <section>
+        <h3><label style="margin:0"><input type="checkbox" id="cut"> Remove the background</label></h3>
+        <div class="sub" id="cutOptions">
+          <div class="chips" id="backgrounds" role="radiogroup" aria-label="New background">
+            <button data-bg="none" aria-pressed="true">See-through</button>
+            <button data-bg="white" aria-pressed="false">White</button>
+            <button data-bg="colour" aria-pressed="false">Colour</button>
+            <button data-bg="blur" aria-pressed="false">Blurred</button>
+            <button data-bg="picture" aria-pressed="false">Picture…</button>
+          </div>
+          <label id="colourBox" hidden>Colour <input type="color" id="colour" value="#3b5bdb"></label>
+          <input type="file" id="pickBackground" accept="image/*" hidden>
+          <label title="Soft keeps hair and fuzzy edges; sharp cuts cleanly">Edges: soft <input type="range" id="sharp" min="0" max="1" step="0.05" value="0.3"> sharp</label>
+          <p class="note">Touch up with a brush:</p>
+          <div class="chips">
+            <button id="brushKeep" aria-pressed="false" title="Brush over parts that should stay (K)">Keep</button>
+            <button id="brushRemove" aria-pressed="false" title="Brush over parts that should go (R)">Remove</button>
+            <button id="untouch" title="Take away all touch-ups on this photo">Undo touch-ups</button>
+          </div>
+          <label>Brush size <input type="range" id="brushSize" min="4" max="120" value="30"></label>
+        </div>
+      </section>
+      <section>
+        <h3>Make it bigger</h3>
+        <div class="chips" id="times" role="radiogroup" aria-label="How much bigger">
+          <button data-times="1" aria-pressed="true">Same size</button>
+          <button data-times="2" aria-pressed="false">2 times</button>
+          <button data-times="4" aria-pressed="false">4 times</button>
+        </div>
+        <p class="note" id="timesNote"></p>
+      </section>
+      <section class="saves">
+        <button class="main" id="save">Save this photo</button>
+        <button id="saveAll" hidden>Save all photos</button>
+        <button id="useForAll" hidden title="Remove the background (or not), the new background, the edges and the size, for every photo">Use these settings for all photos</button>
+        <p class="note" id="saveNote"></p>
+      </section>
+    </aside>
+  </section>
+</main>
+
+<dialog id="helpBox">
+  <h2>How to use KUDUCUT</h2>
+  <ul>
+    <li><b>Open</b> one or more photos, or drop them on the page. They're listed on the left.</li>
+    <li><b>Remove the background:</b> tick it, and KUDUCUT finds the person or thing in front. Choose what goes behind: nothing (see-through, saved as PNG), white, a colour, a blurred copy of the photo, or another picture.</li>
+    <li><b>Edges:</b> soft keeps hair and fur looking natural; sharp gives a clean cut.</li>
+    <li><b>Touch up:</b> choose Keep and brush over parts that were taken away by mistake, or Remove and brush over leftovers. <kbd>[</kbd> and <kbd>]</kbd> change the brush size.</li>
+    <li><b>Make it bigger</b> two or four times. KUDUCUT draws in sharper detail than plain stretching. Big photos take a while, especially without a graphics card; a bar shows how far it has got, and Stop ends it.</li>
+    <li><b>Before and after:</b> drag the slider under the photo to compare.</li>
+    <li><b>Save:</b> each photo is saved as a new file, such as “beach (cut out).png”, in your downloads. Your photos stay as they were.</li>
+  </ul>
+  <p class="note">It works best with a clear person, animal or thing in front. Busy scenes, glass and very fine hair may need touching up.</p>
+  <div class="buttons"><button class="main" data-close>Close</button></div>
+</dialog>
+
+<dialog id="aboutBox">
+  <h2>KUDUCUT <span id="version" style="font-weight:400; color:var(--subtle); font-size:14px"></span></h2>
+  <p>Removes photo backgrounds and makes photos bigger.</p>
+  <p>Made by Azeem, with Claude and <span class="heart" aria-label="love">♥</span></p>
+  <p>Free and open source (MIT). Your photos are never sent anywhere, and the app works without the internet once it has been used.</p>
+  <p>The background is found by U²-Net (“silueta”, Apache License 2.0, by Xuebin Qin and others, as shared by the rembg project); photos are made bigger by Real-ESRGAN (BSD 3-clause, by Xintao Wang and others); both run on ONNX Runtime Web (MIT, Microsoft). See <a href="THIRD-PARTY-NOTICES.txt">THIRD-PARTY-NOTICES.txt</a>.</p>
+  <div class="buttons"><button class="main" data-close>Close</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

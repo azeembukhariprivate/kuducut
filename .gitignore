@@ -1,0 +1,5 @@
+node_modules/
+screenshots/
+# Downloaded by tools/get_parts.mjs (checked against their checksums), too big to keep in git:
+vendor/ort/
+models/silueta.onnx

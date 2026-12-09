@@ -1,0 +1,68 @@
+# Tests KUDUCUT on every push (the parts that need no browser, then the real app in Chromium with the real models:
+# taking a background away, touching up, making bigger, saving), and puts it online with GitHub Pages from main.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Ubuntu 24.04: the Playwright used by the browser test supports it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Get ONNX Runtime Web and the background model (checked against their checksums)
+        run: node tools/get_parts.mjs
+      - name: Tests that need no browser
+        run: npm test
+      - name: Get a browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Use the app in a browser
+        run: npm run test:browser
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: screenshots/*.png
+          if-no-files-found: warn
+      - name: Gather the files for the website
+        run: |
+          mkdir -p site
+          cp -r index.html manifest.webmanifest sw.js THIRD-PARTY-NOTICES.txt LICENSE licenses src vendor models assets site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: deployment
+        uses: actions/deploy-pages@v4

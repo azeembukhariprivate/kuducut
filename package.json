@@ -1,0 +1,14 @@
+{
+  "name": "kuducut",
+  "version": "1.0.0",
+  "description": "Remove a photo's background, or make it bigger and sharper, in your browser. Nothing is uploaded.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "parts": "node tools/get_parts.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "serve": "node tools/serve.mjs 8080"
+  }
+}
